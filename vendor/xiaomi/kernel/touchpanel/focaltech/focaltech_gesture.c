@@ -473,18 +473,33 @@ int fts_gesture_resume(struct fts_ts_data *ts_data)
     return 0;
 }
 /* N19 code for HQ-351921 by liuyupei at 2024/1/5 start */
+extern void set_lct_tp_gesture_status(bool en);
+extern void set_lcd_reset_gpio_keep_high_gesture(bool enabled);
+
+/*
+ * Tell the display driver to leave the panel bias on at screen off while
+ * gesture wake is enabled. Otherwise the touch IC loses power, resets and
+ * drops out of gesture mode (same as nvt_spring_set_gesture()).
+ */
+static void fts_gesture_set_wake(bool enabled)
+{
+    fts_data->gesture_support = enabled;
+    set_lct_tp_gesture_status(enabled);
+    set_lcd_reset_gpio_keep_high_gesture(enabled);
+}
+
 int fts_gesture_switch(struct input_dev *dev, unsigned int type, unsigned int code, int value)
 {
     if (type == EV_SYN && code == SYN_CONFIG) {
         if (value == WAKEUP_OFF) {
-            fts_data->gesture_support = false;
+            fts_gesture_set_wake(false);
 #if IS_ENABLED(CONFIG_XIAOMI_TOUCH_NOTIFIER)
             touch_gesture_data.gesture_enable = XIAOMI_TOUCH_GESTURE_DISABLE;
             xiaomi_touch_notifier_call_chain(XIAOMI_TOUCH_GESTURE_EVENT_SWITCH, &touch_gesture_data);
 #endif
             FTS_INFO("gesture disabled\n");
         } else if (value == WAKEUP_ON) {
-            fts_data->gesture_support = true;
+            fts_gesture_set_wake(true);
 #if IS_ENABLED(CONFIG_XIAOMI_TOUCH_NOTIFIER)
             touch_gesture_data.gesture_enable = XIAOMI_TOUCH_GESTURE_ENABLE;
             xiaomi_touch_notifier_call_chain(XIAOMI_TOUCH_GESTURE_EVENT_SWITCH, &touch_gesture_data);
