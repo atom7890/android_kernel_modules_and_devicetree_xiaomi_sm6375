@@ -1404,7 +1404,11 @@ static int fts_input_init(struct fts_ts_data *ts_data)
     }
 
     /* Init and register Input device */
-    input_dev->name = FTS_DRIVER_NAME;
+    /*
+     * Stock names the input device "fts_ts". The power HAL finds the touchscreen
+     * by that name to send the double-tap-to-wake switch (SYN_CONFIG).
+     */
+    input_dev->name = "fts_ts";
     if (ts_data->bus_type == BUS_TYPE_I2C)
         input_dev->id.bustype = BUS_I2C;
     else
@@ -2075,10 +2079,16 @@ static int fts_ts_resume(struct device *dev)
 
     FTS_FUNC_ENTER();
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 start */
-    /*if (!ts_data->suspended) {
+    /*
+     * Stock (V4.2) returns here when the TP was never suspended. Without this
+     * the first panel UNBLANK after boot resets the TDDI and re-downloads the
+     * fw, the display's ESD irq reports PANEL_DEAD, the panel recovers
+     * (BLANK/UNBLANK) and the suspend/resume loop never ends.
+     */
+    if (!ts_data->suspended) {
         FTS_DEBUG("Already in awake state");
         return 0;
-    }*/
+    }
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 end */
     ts_data->suspended = false;
     fts_release_all_finger();

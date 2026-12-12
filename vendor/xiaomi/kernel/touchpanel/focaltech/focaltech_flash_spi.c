@@ -919,7 +919,7 @@ int fts_enter_test_environment(bool test_state)
 }
 
 
-static int fts_fw_resume(bool need_reset, enum FW_TYPE fw_type)
+static int __fts_fw_resume(bool need_reset, enum FW_TYPE fw_type)
 {
     int ret = 0;
     struct fts_upgrade *upg = fwupgrade;
@@ -1027,6 +1027,26 @@ _release_firmware:
             fw = NULL;
         }
     }
+
+    return ret;
+}
+
+/*
+ * FT8725 is a TDDI: resetting the touch IC for the fw download also pulls the
+ * display IC, which makes the panel's ESD irq report PANEL_DEAD and sends the
+ * display through a blank/unblank recovery (-> touch suspend/resume -> reset
+ * again, forever). The display driver ignores the ESD irq while
+ * tp_disable_esd(true) is set; stock sets it around every fw download.
+ */
+extern void tp_disable_esd(bool en);
+
+static int fts_fw_resume(bool need_reset, enum FW_TYPE fw_type)
+{
+    int ret;
+
+    tp_disable_esd(true);
+    ret = __fts_fw_resume(need_reset, fw_type);
+    tp_disable_esd(false);
 
     return ret;
 }
@@ -1333,13 +1353,8 @@ static const struct proc_ops fts_tp_info_fops = {
 };
 int32_t fts_extra_proc_init(void)
 {
-    fts_proc_tp_info_entry = proc_create(FTS_TP_INFO, 0444, NULL, &fts_tp_info_fops);
-    if (fts_proc_tp_info_entry == NULL) {
-            FTS_ERROR("create proc/%s Failed!\n", FTS_TP_INFO);
-        return -ENOMEM;
-    } else {
-            FTS_INFO("create proc/%s Succeeded!\n", FTS_TP_INFO);
-    }
+    /* /proc/tp_info is owned by lct_tp (fts_spring_register_lct); creating it
+     * here too makes the lct registration fail and aborts probe. */
     return 0;
 }
 void fts_extra_proc_deinit(void)

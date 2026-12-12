@@ -1687,15 +1687,11 @@ int fts_proc_node_init(void){
 		}
 /* N19 code for HQ-351846 by jiyongfei at 2023/3/4 end */
 	}
-/* N19 code for HQ-351947 by liuyupei at 2024/1/12 start */
-	fts_proc_tp_lockdown_info_entry = proc_create(PROC_CTP_LOCKDOWN_INFO_FILE, (S_IWUSR | S_IRUGO), NULL, &fts_proc_tp_lockdown_info_fops);
-	if (fts_proc_tp_lockdown_info_entry == NULL) {
-		printk (KERN_ERR "%s: fts_proc_tp_info_entry file create failed!\n", __func__);
-		remove_proc_entry(PROC_CTP_LOCKDOWN_INFO_FILE, NULL);
-	} else {
-		printk ("%s:proc_create fts_proc_tp_info_entry success\n",__func__);
-	}
-/* N19 code for HQ-351947 by liuyupei at 2024/1/12 end */
+	/*
+	 * /proc/tp_lockdown_info and /proc/tp_selftest are owned by lct_tp
+	 * (registered in fts_spring_register_lct). Creating them here as well makes
+	 * the lct registration fail with -EEXIST and aborts the whole probe.
+	 */
 /* N19 code for HQ-369514 by liaoxianguo at 2024/2/4 start */
 	fts_proc_irq_entry = proc_create(FTS_IRQ, (S_IWUSR | S_IRUGO), NULL,&fts_irq_fops);
 	if (fts_proc_irq_entry == NULL) {
@@ -1705,14 +1701,6 @@ int fts_proc_node_init(void){
 		printk ("%s:proc_create fts_proc_irq_entry success\n",__func__);
 	}
 /* N19 code for HQ-369514 by liaoxianguo at 2024/2/4 end */
-/* N19 code for HQ-351846 by jiyongfei at 2023/3/4 start */
-	fts_proc_tp_selftest_entry = proc_create(FTS_TP_SELFTEST, (S_IWUSR | S_IRUGO), NULL, &fts_aftersale_test_ops);
-	if (fts_proc_tp_selftest_entry == NULL) {
-		printk(KERN_ERR "%s: fts_proc_tp_selftest_entry file create failed!\n", __func__);
-	} else {
-		printk("%s:  proc_create fts_proc_tp_selftest_entry success",__func__);
-	}
-/* N19 code for HQ-351846 by jiyongfei at 2023/3/4 end */
 	return  0;
 }
 void fts_proc_node_deinit(void){
