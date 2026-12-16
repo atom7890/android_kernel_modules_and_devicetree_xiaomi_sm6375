@@ -122,6 +122,19 @@ extern int fts_set_proximity_switch(int proximity_switch);
 extern int32_t g_priximity_enable;
 int g_priximity_data = -1;
 int32_t g_new_proximity_event_falg;
+/*
+ * With the TP proximity switch on, suspend used to return before the gesture
+ * firmware was loaded, so double tap to wake was never armed. When this is set
+ * and DT2W is enabled, suspend drops the proximity request and arms the gesture
+ * instead (the gesture firmware replaces the one that runs face detect).
+ * Not done when the TP reports a face (near) at suspend, so an in-call
+ * screen-off keeps its "moved away" event.
+ * Off by default, not tested on a Focaltech panel yet.
+ * Runtime: /sys/module/focaltech_spi/parameters/dt2w_over_proximity
+ */
+static bool dt2w_over_proximity;
+module_param(dt2w_over_proximity, bool, 0644);
+MODULE_PARM_DESC(dt2w_over_proximity, "Arm double tap to wake on suspend even if TP proximity is on");
 /* N19 code for HQ-354795 by liaoxianguo at 2024/1/24 start */
 int fts_gestures_status = 0;
 /* N19 code for HQ-354795 by liaoxianguo at 2024/1/24 end */
@@ -2036,6 +2049,17 @@ static int fts_ts_suspend(struct device *dev)
 #endif
     fts_esdcheck_suspend(ts_data);
 /* N19 code for HQ-357608 by liaoxianguo at 2023/12/29 start */
+    /*
+     * g_priximity_data > 0 means the screen went off because the TP saw a face
+     * (an in-call screen-off): keep proximity then, or the screen would never
+     * come back. Otherwise the screen was turned off by the user or a timeout.
+     */
+    if (g_priximity_enable && dt2w_over_proximity && ts_data->gesture_support &&
+        g_priximity_data <= 0) {
+        FTS_INFO("proximity on with DT2W, drop proximity and arm gesture");
+        fts_set_proximity_switch(0);
+        set_lct_tp_proximity_switch_status(false);
+    }
     if (g_priximity_enable) {
         FTS_INFO("g_priximity_enable is %d can't suspend\n",g_priximity_enable);
         fts_release_all_finger();
